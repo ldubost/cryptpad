@@ -1,0 +1,546 @@
+
+<!DOCTYPE html>
+<!-- saved from url=(0054)http://leafletjs.com/examples/quick-start-example.html -->
+<html %UI_RTL_SETTINGS% style="height:100%"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<title>Online Editor</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0 minimum-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+<script>
+   window.welcomeUrl = '%WELCOME_URL%';
+   window.feedbackUrl = '%FEEDBACK_URL%';
+   window.buyProductUrl = '%BUYPRODUCT_URL%';
+
+
+
+
+
+// FIXME: This is temporary and not what we actually eventually want.
+
+// What we really want is not a separate HTML file (produced with M4 conditionals on the below
+// true) for a "WASM app". What we want is that the same cool.html page adapts on demand to
+// instead run locally using WASM, if the connection to the COOL server breaks. (And then
+// re-connects to the COOL server when possible.)
+
+
+
+
+
+   window.ThisIsAMobileApp = true;
+   window.HelpFile = String.raw``;
+   window.open = function (url, windowName, windowFeatures) {
+     window.postMobileMessage('HYPERLINK ' + url); /* don't call the 'normal' window.open on mobile at all */
+   }
+   window.MobileAppName='Collabora Online Development Edition';
+   brandProductName='Collabora Online Development Edition';
+   window.ThisIsTheiOSApp = false;
+
+   window.ThisIsTheGtkApp = false;
+
+   window.ThisIsTheAndroidApp = false;
+
+   window.ThisIsTheEmscriptenApp = true;
+   window.postMobileMessage = function(msg) { app.HandleCOOLMessage(app.AllocateUTF8(msg)); };
+   window.postMobileError   = function(msg) { console.log('COOL Error: ' + msg); };
+   window.postMobileDebug   = function(msg) { console.log('COOL Debug: ' + msg); };
+
+if (window.ThisIsTheiOSApp) {
+  window.addEventListener('keydown', function(e) {
+    if (e.metaKey) {
+      e.preventDefault();
+    }
+    if (window.MagicKeyDownHandler)
+      window.MagicKeyDownHandler(e);
+  });
+  window.addEventListener('keyup', function(e) {
+    if (e.metaKey) {
+      e.preventDefault();
+    }
+    if (window.MagicKeyUpHandler)
+      window.MagicKeyUpHandler(e);
+  });
+}
+
+var Base64ToArrayBuffer = function(base64Str) {
+  var binStr = atob(base64Str);
+  var ab = new ArrayBuffer(binStr.length);
+  var bv = new Uint8Array(ab);
+  for (var i = 0, l = binStr.length; i < l; i++) {
+    bv[i] = binStr.charCodeAt(i);
+  }
+  return ab;
+}
+
+  window.bundlejsLoaded = false;
+  window.fullyLoadedAndReady = false;
+  window.addEventListener('load', function() {
+    window.fullyLoadedAndReady = true;
+  }, false);
+
+window.isLocalStorageAllowed = (function() {
+  var str = 'localstorage_test';
+  try {
+    localStorage.setItem(str, str);
+    localStorage.removeItem(str);
+    return true;
+  } catch(e) {
+    return false;
+  }
+})();
+function onSlideClick(e){
+	// Scroll
+	document.getElementById(e.substring(2)).scrollIntoView( {behavior: 'smooth' });
+	// Switch active indicator
+	for (var i = 1; i<4; i++)
+		document.getElementById('i-slide-' + i).classList.remove("active");
+	document.getElementById(e).classList.add("active");
+}
+
+</script>
+
+
+  <script>
+    console.log('================ Before including online.js');
+  </script>
+  <script type="text/javascript" src="online.js"></script>
+  <script>
+    console.log('================ After including online.js');
+  </script>
+
+
+<!-- Using individual CSS files -->
+  <link rel="stylesheet" href="select2.css" />
+<link rel="stylesheet" href="w2ui-1.5.rc1.css" />
+<link rel="stylesheet" href="leaflet.css" />
+<link rel="stylesheet" href="leaflet-spinner.css" />
+<link rel="stylesheet" href="selectionMarkers.css" />
+<link rel="stylesheet" href="color-palette.css" />
+<link rel="stylesheet" href="cool.css" />
+<link rel="stylesheet" href="toolbar.css" />
+<link rel="stylesheet" href="partsPreviewControl.css" />
+<link rel="stylesheet" href="searchControl.css" />
+<link rel="stylesheet" href="impress.css" />
+<link rel="stylesheet" href="impress-mobile.css" />
+<link rel="stylesheet" href="spreadsheet.css" />
+<link rel="stylesheet" href="writer-mobile.css" />
+<link rel="stylesheet" href="writer.css" />
+<link rel="stylesheet" href="editor.css" />
+<link rel="stylesheet" href="iframedialog.css" />
+<link rel="stylesheet" href="jquery.contextMenu.css" />
+<link rel="stylesheet" href="vex.css" />
+<link rel="stylesheet" href="vex-theme-plain.css" />
+<link rel="stylesheet" href="vex-theme-bottom-right-corner.css" />
+<link rel="stylesheet" href="sm-core-css.css" />
+<link rel="stylesheet" href="sm-simple.css" />
+<link rel="stylesheet" href="welcome.css" />
+<link rel="stylesheet" href="menubar.css" />
+<link rel="stylesheet" href="mobilewizard.css" />
+<link rel="stylesheet" href="jsdialogs.css" />
+<link rel="stylesheet" href="btns.css" />
+<link rel="stylesheet" href="notebookbar.css" />
+<link rel="stylesheet" href="jssidebar.css" />
+<link rel="stylesheet" href="override-vex.css" />
+<link rel="stylesheet" href="override-smartmenus.css" />
+<link rel="stylesheet" href="jquery-ui-lightness.css" />
+<link rel="stylesheet" href="infobar.css" />
+
+<!--%BRANDING_CSS%--> <!-- add your logo here -->
+
+
+<link rel="stylesheet" href="branding.css">
+
+
+   <link rel="localizations" href="l10n/uno-localizations-override.json" type="application/vnd.oftn.l10n+json"/>
+      <link rel="localizations" href="l10n/localizations.json" type="application/vnd.oftn.l10n+json"/>
+      <link rel="localizations" href="l10n/locore-localizations.json" type="application/vnd.oftn.l10n+json"/>
+      <link rel="localizations" href="l10n/help-localizations.json" type="application/vnd.oftn.l10n+json"/>
+      <link rel="localizations" href="l10n/uno-localizations.json" type="application/vnd.oftn.l10n+json"/></head>
+
+  <body style="user-select: none;height:100%;display:flex;flex-direction:column">
+    <!--The "controls" div holds map controls such as the Zoom button and
+        it's separated from the map in order to have the controls on the top
+        of the page all the time.
+
+        The "document-container" div is the actual display of the document, is
+        what the user sees and it should be no larger than the screen size.
+
+        The "map" div is the actual document and it has the document's size
+        and width, this being inside the smaller "document-container" will
+        cause the content to overflow, creating scrollbars -->
+
+    <nav class="main-nav" role="navigation">
+      <!-- Mobile menu toggle button (hamburger/x icon) -->
+      <input id="main-menu-state" type="checkbox" style="display: none"/>
+      <ul id="main-menu" class="sm sm-simple lo-menu readonly"></ul>
+      <div id="document-titlebar">
+        <div class="document-title">
+          <!-- visuallyhidden: hide it visually but keep it available to screen reader and other assistive technology -->
+          <label class="visuallyhidden" for="document-name-input" aria-hidden="false">Document name</label>
+          <input id="document-name-input" type="text" disabled="true" style="display: none"/>
+        </div>
+      </div>
+
+      <div id="userListHeader">
+        <div id="userListSummary"></div>
+        <div id="userListPopover"></div>
+      </div>
+
+      <div id="closebuttonwrapper">
+        <div class="closebuttonimage" id="closebutton"></div>
+      </div>
+     </nav>
+
+     <table id="toolbar-wrapper">
+     <tr>
+       <td id="toolbar-logo"></td>
+       <td id="toolbar-mobile-back" class="editmode-off"></td>
+       <td id="toolbar-up"></td>
+       <td id="toolbar-hamburger">
+         <label class="main-menu-btn" for="main-menu-state">
+           <span class="main-menu-btn-icon" id="main-menu-btn-icon"></span>
+         </label>
+       </td>
+     </tr>
+     <tr>
+       <td colspan="4" id="formulabar" style="display: none"></td>
+     </tr>
+    </table>
+
+    <!--%DOCUMENT_SIGNING_DIV%-->
+    <script>
+     window.documentSigningURL = ''; 
+    </script>
+
+    <input id="insertgraphic" aria-labelledby="menu-insertgraphic" type="file" accept="image/*" style="position: fixed; top: -100em">
+    <input id="selectbackground" aria-labelledby="menu-selectbackground" type="file" accept="image/*" style="position: fixed; top: -100em">
+
+    <div id="main-document-content" style="display:flex; flex-direction: row; flex: 1; margin: 0; padding: 0; min-height: 0">
+      <div id="presentation-controls-wrapper" class="readonly">
+        <div id="slide-sorter"></div>
+        <div id="presentation-toolbar" style="display: none"></div>
+      </div>
+      <div id="document-container" class="readonly" dir="ltr">
+        <div id="map"></div>
+      </div>
+      <div id="sidebar-dock-wrapper" style="display: none;">
+        <div id="sidebar-panel"></div>
+      </div>
+    </div>
+
+    <div id="spreadsheet-toolbar" style="display: none"></div>
+
+    <div id="mobile-edit-button" style="display: none">
+      <div id="mobile-edit-button-image"></div>
+    </div>
+
+    <div id="toolbar-down" style="display: none"></div>
+    <div id="toolbar-search" style="display: none"></div>
+    <div id="mobile-wizard" style="display: none">
+      <div id="mobile-wizard-tabs"></div>
+      <table id="mobile-wizard-titlebar" class="mobile-wizard-titlebar" width="100%">
+        <tr>
+          <td id="mobile-wizard-back" class="mobile-wizard-back"></td>
+          <td id="mobile-wizard-title" class="mobile-wizard-title ui-widget"></td>
+        </tr>
+      </table>
+      <div id="mobile-wizard-content"></div>
+    </div>
+
+    <!-- Remove if you don't want the About dialog -->
+    <div id="about-dialog" style="display:none; user-select: text">
+      <div id="about-dialog-header">
+        <fig id="integrator-logo"></fig>
+        <h1 id="product-name">Collabora Online</h1>
+      </div>
+      <hr/>
+      <div id="about-dialog-container">
+        <div id="about-dialog-logos">
+          <fig id="product-logo"></fig>
+          <fig id="lokit-logo"></fig>
+        </div>
+        <div id="about-dialog-info-container">
+          <div id="about-dialog-info">
+            <div id="coolwsd-version-label"></div>
+            <div style="margin-inline-end: auto;"><div id="coolwsd-version" dir="ltr"></div></div>
+            <div class="spacer"></div>
+            <div id="lokit-version-label"></div>
+            <div style="margin-inline-end: auto;"><div id="lokit-version" dir="ltr"></div></div>
+            <p></p>
+            <div id="slow-proxy"></div>
+            <div id="js-dialog">JSDialogs: <a href="javascript:void(function() { window.vex.closeTop(); app.socket.sendMessage('uno .uno:WidgetTestDialog') }() )">View widgets</a></div>
+            <p style="margin-inline-end: auto;"><span dir="ltr">Copyright © 2023, root.</span></p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+window.host = '';
+      window.serviceRoot = '';
+      window.hexifyUrl = false;
+      // We can't use %VERSION% here as there is no FileServer.cpp involved in a mobile app that
+      // would expand the %FOO% things. But it seems that window.versionPath is not used in the
+      // mobile apps anyway.
+      // window.versionPath = 'UNKNOWN';
+      window.accessToken = '';
+      window.accessTokenTTL = '';
+      window.accessHeader = '';
+      window.postMessageOriginExt = '';
+      window.coolLogging = 'true';
+      window.enableWelcomeMessage = false;
+      window.autoShowWelcome = false;
+	  window.autoShowFeedback = true;
+      window.outOfFocusTimeoutSecs = 1000000;
+      window.idleTimeoutSecs = 1000000;
+      window.protocolDebug = false;
+      window.frameAncestors = '';
+      window.socketProxy = false;
+      window.tileSize = 256;
+      window.uiDefaults = {};
+      window.useIntegrationTheme = 'false';
+      window.checkFileInfoOverride = {};
+      window.deeplEnabled = false;
+      window.zoteroEnabled = false;
+      window.indirectionUrl='';
+
+// This is ./dist/global.js:
+window.app={socket:null,console:{}};(function(global){global.logServer=function(log){if(window.ThisIsAMobileApp){window.postMobileError(log)}else if(global.socket&&global.socket instanceof WebSocket&&global.socket.readyState===1){global.socket.send(log)}else if(global.socket&&global.L&&global.app.definitions.Socket&&global.socket instanceof global.app.definitions.Socket&&global.socket.connected()){global.socket.sendMessage(log)}else{var req=new XMLHttpRequest;var url=global.location.protocol+"//"+global.location.host+global.location.pathname.match(/.*\//)+"logging.html";req.open("POST",url,true);req.setRequestHeader("Content-type","application/json; charset=utf-8");req.send(log)}};global.setLogging=function(doLogging){var loggingMethods=["error","warn","info","debug","trace","log","assert","time","timeEnd","group","groupEnd"];if(!doLogging){var noop=function(){};for(var i=0;i<loggingMethods.length;i++){window.app.console[loggingMethods[i]]=noop}}else{for(var i=0;i<loggingMethods.length;i++){if(!Object.prototype.hasOwnProperty.call(window.console,loggingMethods[i])){continue}(function(method){window.app.console[method]=function logWithCool(){var args=Array.prototype.slice.call(arguments);return window.console[method].apply(console,args)}})(loggingMethods[i])}window.onerror=function(msg,src,row,col,err){var data={userAgent:navigator.userAgent.toLowerCase(),vendor:navigator.vendor.toLowerCase(),message:msg,source:src,line:row,column:col};var desc=err?err.message||"(no message)":"(no err)",stack=err?err.stack||"(no stack)":"(no err)";var log="jserror "+JSON.stringify(data,null,2)+"\n"+desc+"\n"+stack+"\n";global.logServer(log);return false}}};global.setLogging(global.coolLogging=="true");global.getParameterByName=function(name){name=name.replace(/[\[]/,"\\[").replace(/[\]]/,"\\]");var regex=new RegExp("[\\?&]"+name+"=([^&#]*)");var results=regex.exec(location.search);return results===null?"":results[1].replace(/\+/g," ")};var ua=navigator.userAgent.toLowerCase(),uv=navigator.vendor.toLowerCase(),doc=document.documentElement,ie="ActiveXObject"in window,webkit=ua.indexOf("webkit")!==-1,phantomjs=ua.indexOf("phantom")!==-1,android23=ua.search("android [23]")!==-1,chrome=ua.indexOf("chrome")!==-1,gecko=ua.indexOf("gecko")!==-1&&!webkit&&!window.opera&&!ie,safari=!chrome&&(ua.indexOf("safari")!==-1||uv.indexOf("apple")==0),win=navigator.platform.indexOf("Win")===0,mobile=typeof orientation!=="undefined"||ua.indexOf("mobile")!==-1,cypressTest=ua.indexOf("cypress")!==-1,msPointer=!window.PointerEvent&&window.MSPointerEvent,pointer=window.PointerEvent&&navigator.pointerEnabled&&navigator.maxTouchPoints||msPointer,ie3d=ie&&"transition"in doc.style,webkit3d="WebKitCSSMatrix"in window&&"m11"in new window.WebKitCSSMatrix&&!android23,gecko3d="MozPerspective"in doc.style,opera12="OTransition"in doc.style;var chromebook=window.ThisIsTheAndroidApp&&window.COOLMessageHandler.isChromeOS();var touch=!window.L_NO_TOUCH&&(pointer||"ontouchstart"in window||window.DocumentTouch&&document instanceof window.DocumentTouch)&&!chromebook;var isInternetExplorer=navigator.userAgent.toLowerCase().indexOf("msie")!=-1||navigator.userAgent.toLowerCase().indexOf("trident")!=-1;global.L={};global.L.Params={closeButtonEnabled:global.getParameterByName("closebutton"),revHistoryEnabled:global.getParameterByName("revisionhistory")};global.L.Browser={ie:ie,ielt9:ie&&!document.addEventListener,edge:"msLaunchUri"in navigator&&!("documentMode"in document),webkit:webkit,gecko:gecko,android:ua.indexOf("android")!==-1,android23:android23,chrome:chrome,safari:safari,win:win,ie3d:ie3d,isInternetExplorer:isInternetExplorer,webkit3d:webkit3d,gecko3d:gecko3d,opera12:opera12,any3d:!window.L_DISABLE_3D&&(ie3d||webkit3d||gecko3d)&&!opera12&&!phantomjs,mobile:mobile,mobileWebkit:mobile&&webkit,mobileWebkit3d:mobile&&webkit3d,mobileOpera:mobile&&window.opera,mobileGecko:mobile&&gecko,cypressTest:cypressTest,touch:!!touch,msPointer:!!msPointer,pointer:!!pointer,retina:(window.devicePixelRatio||window.screen.deviceXDPI/window.screen.logicalXDPI)>1};global.mode={isChromebook:function(){return chromebook},isMobile:function(){if(global.mode.isChromebook())return false;if(global.L.Browser.mobile&&L.Browser.cypressTest){return true}return L.Browser.mobile&&(screen.width<768||screen.height<768)},isTablet:function(){if(global.mode.isChromebook())return false;return L.Browser.mobile&&!window.mode.isMobile()},isDesktop:function(){if(global.mode.isChromebook())return true;return!L.Browser.mobile},getDeviceFormFactor:function(){if(window.mode.isMobile())return"mobile";else if(window.mode.isTablet())return"tablet";else if(window.mode.isDesktop())return"desktop";else return null}};global.deviceFormFactor=window.mode.getDeviceFormFactor();document.addEventListener("contextmenu",function(e){if(e.preventDefault){e.preventDefault()}else{e.returnValue=false}},false);global.fakeWebSocketCounter=0;global.FakeWebSocket=function(){this.binaryType="arraybuffer";this.bufferedAmount=0;this.extensions="";this.protocol="";this.readyState=1;this.id=window.fakeWebSocketCounter++;this.onclose=function(){};this.onerror=function(){};this.onmessage=function(){};this.onopen=function(){};this.close=function(){}};global.FakeWebSocket.prototype.send=function(data){window.postMobileMessage(data)};global.proxySocketCounter=0;global.ProxySocket=function(uri){var that=this;this.uri=uri;this.binaryType="arraybuffer";this.bufferedAmount=0;this.extensions="";this.unloading=false;this.protocol="";this.connected=true;this.readyState=0;this.sessionId="open";this.id=window.proxySocketCounter++;this.msgInflight=0;this.openInflight=0;this.inSerial=0;this.outSerial=0;this.minPollMs=25;this.maxPollMs=500;this.curPollMs=this.minPollMs;this.minIdlePollsToThrottle=3;this.throttleFactor=1.15;this.lastDataTimestamp=performance.now();this.onclose=function(){};this.onerror=function(){};this.onmessage=function(){};this.decoder=new TextDecoder;this.doSlice=function(bytes,start,end){return bytes.slice(start,end)};this.decode=function(bytes,start,end){return this.decoder.decode(this.doSlice(bytes,start,end))};this.parseIncomingArray=function(arr){for(var i=0;i<arr.length;++i){var left=arr.length-i;if(left<4){break}var type=String.fromCharCode(arr[i+0]);if(type!="T"&&type!="B"){window.app.console.debug("wrong data type: "+type);break}i++;if(arr[i]!==48&&arr[i+1]!==120){window.app.console.debug("missing hex preamble");break}i+=2;var numStr="";var start=i;while(arr[i]!=10)i++;numStr=this.decode(arr,start,i);var serial=parseInt(numStr,16);i++;if(arr[i]!==48&&arr[i+1]!==120){window.app.console.debug("missing hex preamble");break}i+=2;start=i;while(arr[i]!=10)i++;numStr=this.decode(arr,start,i);var size=parseInt(numStr,16);i++;var data;if(type=="T")data=this.decode(arr,i,i+size);else data=this.doSlice(arr,i,i+size);if(serial!==that.inSerial+1){window.app.console.debug("Error: serial mismatch "+serial+" vs. "+(that.inSerial+1))}that.inSerial=serial;this.onmessage({data:data});i+=size}};this.sendQueue="";this._signalErrorClose=function(){clearInterval(this.pollInterval);clearTimeout(this.delaySession);this.pollInterval=undefined;this.delaySession=undefined;if(that.readyState<3){this.onerror();this.onclose()}this.sessionId="open";this.inSerial=0;this.outSerial=0;this.msgInflight=0;this.openInflight=0;this.readyState=3};this._setPollInterval=function(intervalMs){clearInterval(this.pollInterval);if(this.readyState===1)this.pollInterval=setInterval(this.doSend,intervalMs)},this.doSend=function(){if(that.sessionId==="open"){if(that.readyState===3)window.app.console.debug("Error: sending on closed socket");return}if(that.msgInflight>=4){if(that.curPollMs<that.maxPollMs){that.curPollMs=Math.min(that.maxPollMs,that.curPollMs*that.throttleFactor)|0;window.app.console.debug("High latency connection - too much in-flight, throttling to "+that.curPollMs+" ms.");that._setPollInterval(that.curPollMs)}else if(performance.now()-that.lastDataTimestamp>30*1e3){window.app.console.debug("Close connection after no response for 30secs");that._signalErrorClose()}else window.app.console.debug("High latency connection - too much in-flight, pausing.");return}that._setPollInterval(that.maxPollMs);var req=new XMLHttpRequest;req.open("POST",that.getEndPoint("write"));req.responseType="arraybuffer";req.addEventListener("load",function(){if(this.status==200){var data=new Uint8Array(this.response);if(data.length){that.curPollMs=that.minPollMs;that._setPollInterval(that.curPollMs);that.lastDataTimestamp=performance.now();that.parseIncomingArray(data);return}}else{window.app.console.debug("proxy: error on incoming response "+this.status);that._signalErrorClose()}if(that.curPollMs<that.maxPollMs){var timeSinceLastDataMs=performance.now()-that.lastDataTimestamp|0;if(timeSinceLastDataMs>=that.minIdlePollsToThrottle*that.curPollMs){that.curPollMs=Math.min(that.maxPollMs,that.curPollMs*that.throttleFactor)|0}}that._setPollInterval(that.curPollMs)});req.addEventListener("loadend",function(){that.msgInflight--});req.send(that.sendQueue);that.sendQueue="";that.msgInflight++};this.getSessionId=function(){if(this.openInflight>0){window.app.console.debug("Waiting for session open");return}if(this.delaySession)return;if(global.lastCreatedProxySocket){var msSince=performance.now()-global.lastCreatedProxySocket;if(msSince<250){var delay=250-msSince;window.app.console.debug("Wait to re-try session creation for "+delay+"ms");this.curPollMs=delay;this.delaySession=setTimeout(function(){that.delaySession=undefined;that.getSessionId()},delay);return}}global.lastCreatedProxySocket=performance.now();var req=new XMLHttpRequest;req.open("POST",that.getEndPoint("open"));req.responseType="text";req.addEventListener("load",function(){window.app.console.debug("got session: "+this.responseText);if(this.status!==200||!this.responseText||this.responseText.indexOf("\n")>=0){window.app.console.debug("Error: failed to fetch session id! error: "+this.status);that._signalErrorClose()}else{that.sessionId=this.responseText;that.readyState=1;that.onopen();that._setPollInterval(that.curPollMs)}});req.addEventListener("loadend",function(){window.app.console.debug("Open completed state: "+that.readyState);that.openInflight--});req.send("");this.openInflight++};this.send=function(msg){var hadData=this.sendQueue.length>0;this.sendQueue=this.sendQueue.concat("B0x"+this.outSerial.toString(16)+"\n"+"0x"+msg.length.toString(16)+"\n"+msg+"\n");this.outSerial++;if(that.curPollMs>that.minPollMs||!hadData){if(that.msgInflight<=3){that.curPollMs=that.minPollMs;that._setPollInterval(that.curPollMs)}}};this.sendCloseMsg=function(beacon){var url=that.getEndPoint("close");if(!beacon){var req=new XMLHttpRequest;req.open("POST",url);req.send("")}else navigator.sendBeacon(url,"")};this.close=function(){var oldState=this.readyState;window.app.console.debug("proxy: close socket");this.readyState=3;this.onclose();clearInterval(this.pollInterval);clearTimeout(this.delaySession);this.pollInterval=undefined;if(oldState===1)this.sendCloseMsg(this.unloading);this.sessionId="open"};this.setUnloading=function(){this.unloading=true};this.getEndPoint=function(command){var base=this.uri;return base+"/"+this.sessionId+"/"+command+"/"+this.outSerial};window.app.console.debug("proxy: new socket "+this.id+" "+this.uri);this.getSessionId()};if(global.socketProxy){window.addEventListener("load",function(){var replaceUrls=function(rules,replaceBase){if(!rules)return;for(var r=0;r<rules.length;++r){if(rules[r]&&rules[r].type!=1){replaceUrls(rules[r].cssRules||rules[r].rules,replaceBase);continue}if(!rules[r]||!rules[r].style)continue;var img=rules[r].style.backgroundImage;if(img===""||img===undefined)continue;if(img.startsWith('url("images/')){rules[r].style.backgroundImage=img.replace('url("images/',replaceBase+"/images/")}if(img.startsWith('url("remote/')){rules[r].style.backgroundImage=img.replace('url("remote/',replaceBase+"/remote/")}}};var sheets=document.styleSheets;for(var i=0;i<sheets.length;++i){var relBases=sheets[i].href.split("/");relBases.pop();var replaceBase='url("'+relBases.join("/");var rules;try{rules=sheets[i].cssRules||sheets[i].rules}catch(err){window.app.console.log("Missing CSS from "+sheets[i].href);continue}replaceUrls(rules,replaceBase)}},false)}global.IndirectSocket=function(uri){var that=this;this.uri=uri;this.binaryType="";this.unloading=false;this.readyState=0;this.innerSocket=undefined;this.onclose=function(){};this.onerror=function(){};this.onmessage=function(){};this.onopen=function(){};this.close=function(){this.innerSocket.onerror=function(){};this.innerSocket.onclose=function(){};this.innerSocket.onmessage=function(){};this.innerSocket.close()};this.send=function(msg){this.innerSocket.send(msg)};this.setUnloading=function(){this.unloading=true};var http=new XMLHttpRequest;http.open("GET",global.indirectionUrl+"?Uri="+encodeURIComponent(that.uri),true);http.responseType="json";http.addEventListener("load",function(){if(this.status===200){var uriWithRouteToken=http.response.uri;var params=new URL(uriWithRouteToken).searchParams;global.routeToken=params.get("RouteToken");that.innerSocket=new WebSocket(uriWithRouteToken);that.innerSocket.binaryType=that.binaryType;that.innerSocket.onerror=function(){that.readyState=that.innerSocket.readyState;that.onerror()};that.innerSocket.onclose=function(){that.readyState=3;that.onclose()};that.innerSocket.onopen=function(){that.readyState=1;that.onopen()};that.innerSocket.onmessage=function(e){that.readyState=that.innerSocket.readyState;that.onmessage(e)}}else{window.app.console.debug("Indirection url: error on incoming response "+this.status)}});http.send()};global.createWebSocket=function(uri){if("processCoolUrl"in window){uri=window.processCoolUrl({url:uri,type:"ws"})}if(global.socketProxy){window.socketProxy=true;return new global.ProxySocket(uri)}else if(global.indirectionUrl!=""){window.indirectSocket=true;return new global.IndirectSocket(uri)}else{return new WebSocket(uri)}};global._=function(string){if(window.ThisIsAMobileApp){if(window.LOCALIZATIONS&&Object.prototype.hasOwnProperty.call(window.LOCALIZATIONS,string)){var result=window.LOCALIZATIONS[string];if(window.LANG==="de-CH"){result=result.replace(/ß/g,"ss")}return result}else{return string}}else{return string.toLocaleString()}};if(global.webserver===undefined){var protocol=window.location.protocol==="file:"?"https:":window.location.protocol;global.webserver=global.host.replace(/^(ws|wss):/i,protocol);global.webserver=global.webserver.replace(/\/*$/,"")}var docParams,wopiParams;var filePath=global.getParameterByName("file_path");global.wopiSrc=global.getParameterByName("WOPISrc");if(global.wopiSrc!=""){global.docURL=decodeURIComponent(global.wopiSrc);if(global.accessToken!==""){wopiParams={access_token:global.accessToken,access_token_ttl:global.accessTokenTTL}}else if(global.accessHeader!==""){wopiParams={access_header:global.accessHeader}}if(wopiParams){docParams=Object.keys(wopiParams).map(function(key){return encodeURIComponent(key)+"="+encodeURIComponent(wopiParams[key])}).join("&")}}else if(window.ThisIsTheEmscriptenApp){global.docURL="file:///sample.docx"}else{global.docURL=filePath}global.makeWsUrl=function(path){window.app.console.assert(global.host.startsWith("ws"),"host is not ws: "+global.host);return global.host+global.serviceRoot+path};global.routeToken="";global.makeDocAndWopiSrcUrl=function(root,docUrlParams,suffix,wopiSrcParam){var wopiSrc="";if(global.wopiSrc!=""){wopiSrc="?WOPISrc="+global.wopiSrc;if(global.routeToken!="")wopiSrc+="&RouteToken="+global.routeToken;wopiSrc+="&compat=";if(wopiSrcParam&&wopiSrcParam.length>0)wopiSrc+="&"+wopiSrcParam}else if(wopiSrcParam&&wopiSrcParam.length>0){wopiSrc="?"+wopiSrcParam}suffix=suffix||"/ws";var encodedDocUrl=encodeURIComponent(docUrlParams)+suffix+wopiSrc;if(global.hexifyUrl)encodedDocUrl=global.hexEncode(encodedDocUrl);return root+encodedDocUrl+"/ws"};global.makeWsUrlWopiSrc=function(path,docUrlParams,suffix,wopiSrcParam){var websocketURI=global.makeWsUrl(path);return global.makeDocAndWopiSrcUrl(websocketURI,docUrlParams,suffix,wopiSrcParam)};global.makeHttpUrl=function(path){window.app.console.assert(global.webserver.startsWith("http"),"webserver is not http: "+global.webserver);return global.webserver+global.serviceRoot+path};global.makeHttpUrlWopiSrc=function(path,docUrlParams,suffix,wopiSrcParam){var httpURI=window.makeHttpUrl(path);return global.makeDocAndWopiSrcUrl(httpURI,docUrlParams,suffix,wopiSrcParam)};global.hexEncode=function(string){var bytes=(new TextEncoder).encode(string);var hex="0x";for(var i=0;i<bytes.length;++i){hex+=bytes[i].toString(16)}return hex};global.hexDecode=function(hex){if(hex.startsWith("0x"))hex=hex.substr(2);var bytes=new Uint8Array(hex.length/2);for(var i=0;i<bytes.length;i++){bytes[i]=parseInt(hex.substr(i*2,2),16)}return(new TextDecoder).decode(bytes)};if(window.ThisIsAMobileApp){global.socket=new global.FakeWebSocket;window.TheFakeWebSocket=global.socket}else{var docParamsPart=docParams?(global.docURL.includes("?")?"&":"?")+docParams:"";var websocketURI=global.makeWsUrlWopiSrc("/cool/",global.docURL+docParamsPart);try{global.socket=global.createWebSocket(websocketURI)}catch(err){window.app.console.log(err)}}var lang=encodeURIComponent(global.getParameterByName("lang"));global.queueMsg=[];if(window.ThisIsTheEmscriptenApp)window.LANG="en-US";else if(window.ThisIsAMobileApp)window.LANG=lang;if(global.socket&&global.socket.readyState!==3){global.socket.onopen=function(){if(global.socket.readyState===1){var ProtocolVersionNumber="0.1";var timestamp=encodeURIComponent(global.getParameterByName("timestamp"));var msg="load url="+encodeURIComponent(global.docURL);var now0=Date.now();var now1=performance.now();var now2=Date.now();global.socket.send("coolclient "+ProtocolVersionNumber+" "+(now0+now2)/2+" "+now1);if(window.ThisIsAMobileApp){msg+=" lang="+window.LANG}else{if(timestamp){msg+=" timestamp="+timestamp}if(lang){msg+=" lang="+lang}}if(window.deviceFormFactor){msg+=" deviceFormFactor="+window.deviceFormFactor}if(window.isLocalStorageAllowed){var spellOnline=window.localStorage.getItem("SpellOnline");if(spellOnline){msg+=" spellOnline="+spellOnline}}msg+=" timezone="+Intl.DateTimeFormat().resolvedOptions().timeZone;global.socket.send(msg)}};global.socket.onerror=function(event){window.app.console.log(event)};global.socket.onclose=function(event){window.app.console.log(event)};global.socket.onmessage=function(event){if(typeof global.socket._onMessage==="function"){global.socket._emptyQueue();global.socket._onMessage(event)}else{global.queueMsg.push(event.data)}};global.socket.binaryType="arraybuffer";if(window.ThisIsAMobileApp&&!window.ThisIsTheEmscriptenApp){window.postMobileMessage("HULLO");this.socket.onopen()}}})(window);
+
+
+
+
+window.userInterfaceMode = 'notebookbar';
+
+// Dynamically load the appropriate *-mobile.css, *-tablet.css or *-desktop.css
+var link = document.createElement('link');
+link.setAttribute("rel", "stylesheet");
+link.setAttribute("type", "text/css");
+var brandingLink = document.createElement('link');
+brandingLink.setAttribute("rel", "stylesheet");
+brandingLink.setAttribute("type", "text/css");
+
+var theme_name = document.getElementsByName("theme")[0] ? document.getElementsByName("theme")[0].value : '';
+var theme_prefix = '';
+if(window.useIntegrationTheme === 'true' && theme_name !== '') {
+    theme_prefix = theme_name + '/';
+}
+
+if (window.mode.isMobile()) {
+    link.setAttribute("href", 'device-mobile.css');
+    brandingLink.setAttribute("href", '' + theme_prefix + 'branding-mobile.css');
+} else if (window.mode.isTablet()) {
+    link.setAttribute("href", 'device-tablet.css');
+    brandingLink.setAttribute("href", '' + theme_prefix + 'branding-tablet.css');
+} else {
+    link.setAttribute("href", 'device-desktop.css');
+    brandingLink.setAttribute("href", '' + theme_prefix + 'branding-desktop.css');
+}
+document.getElementsByTagName("head")[0].appendChild(link);
+document.getElementsByTagName("head")[0].appendChild(brandingLink);
+</script>
+
+<!-- This is for a mobile app so the script files are in the same folder -->
+      <script src="node_modules/hammerjs/hammer.js" defer></script>
+      <script src="node_modules/jquery/dist/jquery.js" defer></script>
+      <script src="node_modules/jquery-mousewheel/jquery.mousewheel.js" defer></script>
+      <script src="node_modules/jquery-contextmenu/dist/jquery.contextMenu.js" defer></script>
+      <script src="node_modules/jquery-ui-dist/jquery-ui.js" defer></script>
+      <script src="node_modules/smartmenus/dist/jquery.smartmenus.js" defer></script>
+      <script src="node_modules/pako/dist/pako_inflate.es5.js" defer></script>
+      <script src="node_modules/fzstd/umd/index.js" defer></script>
+      <script src="ResizeObserverPolyfill.js" defer></script>
+      <script src="Autolinker.js" defer></script>
+      <script src="json2.js" defer></script>
+      <script src="select2.js" defer></script>
+      <script src="vex.combined.js" defer></script>
+      <script src="sanitize-url.js" defer></script>
+      <script src="" defer></script>
+      <script src="w2ui-1.5.rc1.js" defer></script>
+      <script src="viamapi-client.js" defer></script>
+      <script src="src/docstate.js" defer></script>
+      <script src="src/Leaflet.js" defer></script>
+      <script src="src/errormessages.js" defer></script>
+      <script src="src/unocommands.js" defer></script>
+      <script src="src/UNO/Key.js" defer></script>
+      <script src="src/core/Log.js" defer></script>
+      <script src="src/core/Util.js" defer></script>
+      <script src="src/core/LOUtil.js" defer></script>
+      <script src="src/core/Rectangle.js" defer></script>
+      <script src="src/core/Class.js" defer></script>
+      <script src="src/core/Events.js" defer></script>
+      <script src="src/core/Socket.js" defer></script>
+      <script src="src/core/Matrix.js" defer></script>
+      <script src="src/geometry/Point.js" defer></script>
+      <script src="src/geometry/Bounds.js" defer></script>
+      <script src="src/geometry/Transformation.js" defer></script>
+      <script src="src/dom/DomUtil.js" defer></script>
+      <script src="src/geo/LatLng.js" defer></script>
+      <script src="src/geo/LatLngBounds.js" defer></script>
+      <script src="src/geo/projection/Projection.LonLat.js" defer></script>
+      <script src="src/geo/crs/CRS.js" defer></script>
+      <script src="src/geo/crs/CRS.Simple.js" defer></script>
+      <script src="src/control/IFrameDialog.js" defer></script>
+      <script src="src/map/Map.js" defer></script>
+      <script src="src/map/Clipboard.js" defer></script>
+      <script src="src/layer/tile/SheetSwitch.js" defer></script>
+      <script src="src/layer/Layer.js" defer></script>
+      <script src="src/layer/tile/SheetGeometry.js" defer></script>
+      <script src="src/layer/tile/CanvasSectionProps.js" defer></script>
+      <script src="src/layer/tile/CanvasSectionContainer.js" defer></script>
+      <script src="src/layer/tile/CommentSection.js" defer></script>
+      <script src="src/layer/tile/CommentListSection.js" defer></script>
+      <script src="src/layer/tile/TilesSection.js" defer></script>
+      <script src="src/layer/tile/AutoFillMarkerSection.js" defer></script>
+      <script src="src/layer/vector/CEventsHandler.js" defer></script>
+      <script src="src/layer/vector/CPointSet.js" defer></script>
+      <script src="src/layer/vector/CPath.js" defer></script>
+      <script src="src/layer/vector/CLineUtil.js" defer></script>
+      <script src="src/layer/vector/CPolyline.js" defer></script>
+      <script src="src/layer/vector/CPolyUtil.js" defer></script>
+      <script src="src/layer/vector/CPolygon.js" defer></script>
+      <script src="src/layer/vector/CRectangle.js" defer></script>
+      <script src="src/layer/vector/CSplitterLine.js" defer></script>
+      <script src="src/layer/marker/Cursor.js" defer></script>
+      <script src="src/layer/vector/CanvasOverlay.js" defer></script>
+      <script src="src/layer/tile/ScrollSection.js" defer></script>
+      <script src="src/layer/tile/CanvasTileLayer.js" defer></script>
+      <script src="src/layer/vector/CDarkOverlay.js" defer></script>
+      <script src="src/layer/SplitPanesContext.js" defer></script>
+      <script src="src/layer/CalcSplitPanesContext.js" defer></script>
+      <script src="src/layer/tile/TileLayer.TableOverlay.js" defer></script>
+      <script src="src/layer/tile/WriterTileLayer.js" defer></script>
+      <script src="src/layer/tile/ImpressTileLayer.js" defer></script>
+      <script src="src/layer/tile/CalcTileLayer.js" defer></script>
+      <script src="src/layer/tile/ContentControlSection.js" defer></script>
+      <script src="src/layer/BackgroundColor.js" defer></script>
+      <script src="src/layer/ImageOverlay.js" defer></script>
+      <script src="src/layer/marker/ProgressOverlay.js" defer></script>
+      <script src="src/layer/marker/TextInput.js" defer></script>
+      <script src="src/layer/marker/Icon.js" defer></script>
+      <script src="src/layer/marker/Icon.Default.js" defer></script>
+      <script src="src/layer/marker/Marker.js" defer></script>
+      <script src="src/layer/marker/DivIcon.js" defer></script>
+      <script src="src/layer/Popup.js" defer></script>
+      <script src="src/layer/Layer.Popup.js" defer></script>
+      <script src="src/layer/marker/Marker.Popup.js" defer></script>
+      <script src="src/layer/LayerGroup.js" defer></script>
+      <script src="src/layer/FeatureGroup.js" defer></script>
+      <script src="src/layer/vector/Renderer.js" defer></script>
+      <script src="src/layer/vector/Path.js" defer></script>
+      <script src="src/layer/vector/Path.Popup.js" defer></script>
+      <script src="src/geometry/LineUtil.js" defer></script>
+      <script src="src/layer/vector/Polyline.js" defer></script>
+      <script src="src/geometry/PolyUtil.js" defer></script>
+      <script src="src/layer/vector/Polygon.js" defer></script>
+      <script src="src/layer/vector/Rectangle.js" defer></script>
+      <script src="src/layer/vector/CircleMarker.js" defer></script>
+      <script src="src/layer/vector/Circle.js" defer></script>
+      <script src="src/layer/vector/SVG.js" defer></script>
+      <script src="src/layer/vector/SplitPanesRenderer.js" defer></script>
+      <script src="src/layer/vector/SplitPanesSVG.js" defer></script>
+      <script src="src/layer/vector/Path.Transform.SVG.js" defer></script>
+      <script src="src/core/Handler.js" defer></script>
+      <script src="src/layer/vector/SVGGroup.js" defer></script>
+      <script src="src/layer/vector/Path.Drag.Transform.js" defer></script>
+      <script src="src/layer/vector/Path.Drag.js" defer></script>
+      <script src="src/layer/vector/Path.Transform.Util.js" defer></script>
+      <script src="src/layer/vector/Path.Transform.js" defer></script>
+      <script src="src/layer/vector/SVG.VML.js" defer></script>
+      <script src="src/layer/vector/Path.Transform.SVG.VML.js" defer></script>
+      <script src="src/layer/vector/Canvas.js" defer></script>
+      <script src="src/layer/vector/Path.Transform.Canvas.js" defer></script>
+      <script src="src/layer/FormFieldButtonLayer.js" defer></script>
+      <script src="src/dom/DomEvent.js" defer></script>
+      <script src="src/dom/Draggable.js" defer></script>
+      <script src="src/map/handler/Map.Drag.js" defer></script>
+      <script src="src/map/handler/Map.Scroll.js" defer></script>
+      <script src="src/map/handler/Map.DoubleClickZoom.js" defer></script>
+      <script src="src/dom/DomEvent.Pointer.js" defer></script>
+      <script src="src/map/handler/Map.TouchGesture.js" defer></script>
+      <script src="src/map/handler/Map.Keyboard.js" defer></script>
+      <script src="src/map/handler/Map.Welcome.js" defer></script>
+      <script src="src/map/handler/Map.Feedback.js" defer></script>
+      <script src="src/map/handler/Map.Infobar.js" defer></script>
+      <script src="src/dom/DomEvent.MultiClick.js" defer></script>
+      <script src="src/map/handler/Map.Mouse.js" defer></script>
+      <script src="src/map/handler/Map.Print.js" defer></script>
+      <script src="src/map/handler/Map.SlideShow.js" defer></script>
+      <script src="src/map/handler/Map.FileInserter.js" defer></script>
+      <script src="src/map/handler/Map.StateChanges.js" defer></script>
+      <script src="src/map/handler/Map.WOPI.js" defer></script>
+      <script src="src/layer/marker/Marker.Drag.js" defer></script>
+      <script src="src/control/Control.Toolbar.js" defer></script>
+      <script src="src/control/Control.Command.js" defer></script>
+      <script src="src/control/Control.js" defer></script>
+      <script src="src/control/Control.PartsPreview.js" defer></script>
+      <script src="src/control/Control.GroupBase.js" defer></script>
+      <script src="src/control/Control.CornerGroup.js" defer></script>
+      <script src="src/control/Control.RowGroup.js" defer></script>
+      <script src="src/control/Control.ColumnGroup.js" defer></script>
+      <script src="src/control/Control.CornerHeader.js" defer></script>
+      <script src="src/control/Control.Header.js" defer></script>
+      <script src="src/control/Control.ColumnHeader.js" defer></script>
+      <script src="src/control/Control.RowHeader.js" defer></script>
+      <script src="src/control/Control.DocumentRepair.js" defer></script>
+      <script src="src/control/Control.DownloadProgress.js" defer></script>
+      <script src="src/control/Control.ContextMenu.js" defer></script>
+      <script src="src/control/Control.Menubar.js" defer></script>
+      <script src="src/control/Control.Tabs.js" defer></script>
+      <script src="src/control/Control.Permission.js" defer></script>
+      <script src="src/control/Control.Selection.js" defer></script>
+      <script src="src/control/Control.LokDialog.js" defer></script>
+      <script src="src/control/Control.AlertDialog.js" defer></script>
+      <script src="src/control/Control.Infobar.js" defer></script>
+      <script src="src/control/ColorPicker.js" defer></script>
+      <script src="src/control/jsdialog/Widget.LanguageSelector.js" defer></script>
+      <script src="src/control/jsdialog/Widget.MultilineEdit.js" defer></script>
+      <script src="src/control/jsdialog/Widget.TreeView.js" defer></script>
+      <script src="src/control/Control.JSDialog.js" defer></script>
+      <script src="src/control/Control.JSDialogBuilder.js" defer></script>
+      <script src="src/control/Control.MobileWizardBuilder.js" defer></script>
+      <script src="src/control/Control.MobileWizardWindow.js" defer></script>
+      <script src="src/control/Control.MobileWizard.js" defer></script>
+      <script src="src/control/Control.MobileWizardPopup.js" defer></script>
+      <script src="src/control/Control.LanguageDialog.js" defer></script>
+      <script src="src/control/Control.Attribution.js" defer></script>
+      <script src="src/control/Control.MobileSlide.js" defer></script>
+      <script src="src/control/Control.Scale.js" defer></script>
+      <script src="src/control/Control.StatusBar.js" defer></script>
+      <script src="src/control/Control.SearchBar.js" defer></script>
+      <script src="src/control/Control.MobileTopBar.js" defer></script>
+      <script src="src/control/Control.MobileBottomBar.js" defer></script>
+      <script src="src/control/Control.UserList.js" defer></script>
+      <script src="src/control/Control.FormulaBar.js" defer></script>
+      <script src="src/control/Control.FormulaBarJSDialog.js" defer></script>
+      <script src="src/control/Control.SheetsBar.js" defer></script>
+      <script src="src/control/Control.PresentationBar.js" defer></script>
+      <script src="src/control/Control.SigningBar.js" defer></script>
+      <script src="src/control/Control.TopToolbar.js" defer></script>
+      <script src="src/control/Control.UIManager.js" defer></script>
+      <script src="src/control/Control.DocumentNameInput.js" defer></script>
+      <script src="src/control/Control.Notebookbar.js" defer></script>
+      <script src="src/control/Control.NotebookbarWriter.js" defer></script>
+      <script src="src/control/Control.NotebookbarCalc.js" defer></script>
+      <script src="src/control/Control.NotebookbarImpress.js" defer></script>
+      <script src="src/control/Control.NotebookbarDraw.js" defer></script>
+      <script src="src/control/Control.NotebookbarBuilder.js" defer></script>
+      <script src="src/control/Control.Layers.js" defer></script>
+      <script src="src/control/Control.Sidebar.js" defer></script>
+      <script src="src/control/Control.Mention.js" defer></script>
+      <script src="src/control/Control.Zotero.js" defer></script>
+      <script src="src/control/Search.js" defer></script>
+      <script src="src/control/Permission.js" defer></script>
+      <script src="src/control/Toolbar.js" defer></script>
+      <script src="src/control/Signing.js" defer></script>
+      <script src="src/control/Parts.js" defer></script>
+      <script src="src/control/Scroll.js" defer></script>
+      <script src="src/control/Styles.js" defer></script>
+      <script src="src/control/Ruler.js" defer></script>
+      <script src="src/dom/PosAnimation.js" defer></script>
+      <script src="src/map/anim/Map.PanAnimation.js" defer></script>
+      <script src="src/dom/PosAnimation.Timer.js" defer></script>
+      <script src="src/control/Control.Scroll.Annotation.js" defer></script>
+      <script src="src/main.js" defer></script>
+  
+    <script src="branding.js"></script>
+</body></html>

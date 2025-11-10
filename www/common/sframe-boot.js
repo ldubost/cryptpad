@@ -44,7 +44,7 @@ try {
     eval('true'); // jshint ignore:line
 } catch (err) { caughtEval = true; }
 
-if (!/^\/(sheet|doc|presentation|unsafeiframe)/.test(window.location.pathname) && !caughtEval) {
+if (!/^\/(sheet|doc|presentation|cool|unsafeiframe)/.test(window.location.pathname) && !caughtEval) {
     console.error('eval panic location:', window.location.pathname, caughtEval);
     return void _alert(function (UI, h, Msg) {
         UI.alert(h('p', {

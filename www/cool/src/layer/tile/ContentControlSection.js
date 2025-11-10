@@ -1,0 +1,294 @@
+var __extends = (this && this.__extends) || (function () {
+    var extendStatics = function (d, b) {
+        extendStatics = Object.setPrototypeOf ||
+            ({ __proto__: [] } instanceof Array && function (d, b) { d.__proto__ = b; }) ||
+            function (d, b) { for (var p in b) if (Object.prototype.hasOwnProperty.call(b, p)) d[p] = b[p]; };
+        return extendStatics(d, b);
+    };
+    return function (d, b) {
+        if (typeof b !== "function" && b !== null)
+            throw new TypeError("Class extends value " + String(b) + " is not a constructor or null");
+        extendStatics(d, b);
+        function __() { this.constructor = d; }
+        d.prototype = b === null ? Object.create(b) : (__.prototype = b.prototype, new __());
+    };
+})();
+var cool;
+(function (cool) {
+    var ContentControlSection = /** @class */ (function (_super) {
+        __extends(ContentControlSection, _super);
+        function ContentControlSection() {
+            var _this = _super.call(this, {
+                processingOrder: L.CSections.ContentControl.processingOrder,
+                drawingOrder: L.CSections.ContentControl.drawingOrder,
+                zIndex: L.CSections.ContentControl.zIndex,
+                name: L.CSections.ContentControl.name,
+                interactable: false,
+                sectionProperties: {},
+                position: [0, 0],
+                size: [],
+                expand: '',
+                anchor: [],
+            }) || this;
+            _this.myTopLeft = [0, 0];
+            _this.documentObject = true;
+            _this.map = L.Map.THIS;
+            _this.sectionProperties.json = null;
+            _this.sectionProperties.datePicker = null;
+            _this.sectionProperties.picturePicker = null;
+            return _this;
+        }
+        ContentControlSection.prototype.onInitialize = function () {
+            this.sectionProperties.polyAttri = {
+                stroke: true,
+                fill: false,
+                pointerEvents: 'none',
+                color: 'black',
+                weight: 1,
+            };
+            this.sectionProperties.dropdownButton = L.marker(new L.LatLng(0, 0), {
+                icon: L.divIcon({
+                    className: 'writer-drop-down-marker',
+                    iconSize: null
+                }),
+                interactive: true
+            });
+            this.onClickDropdown = this.onClickDropdown.bind(this);
+            this.sectionProperties.dropdownButton.addEventListener('click', this.onClickDropdown, false);
+            this.map.on('dropdownmarkertapped', this.onClickDropdown, this);
+            var container = L.DomUtil.createWithId('div', 'datepicker');
+            container.style.zIndex = '12';
+            container.style.position = 'absolute';
+            document.getElementById('document-container').appendChild(container);
+            this.sectionProperties.datePicker = false;
+            this.sectionProperties.picturePicker = false;
+        };
+        // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
+        ContentControlSection.prototype.drawContentControl = function (json) {
+            this.sectionProperties.json = json;
+            this.sectionProperties.datePicker = false;
+            this.sectionProperties.picturePicker = false;
+            if (this.sectionProperties.dropdownButton)
+                this.map.removeLayer(this.sectionProperties.dropdownButton);
+            if (json.date) {
+                this.sectionProperties.datePicker = true;
+                $('#datepicker').datepicker({
+                    onSelect: function (date, datepicker) {
+                        if (date != '') {
+                            app.socket.sendMessage('contentcontrolevent type=date selected=' + date);
+                        }
+                    }
+                });
+                $('#datepicker').hide();
+            }
+            else {
+                $('#datepicker').datepicker('destroy');
+            }
+            if (json.action === 'show') {
+                this.drawPolygon();
+            }
+            else if (json.action === 'hide') {
+                if (this.sectionProperties.frame)
+                    this.sectionProperties.frame.setPointSet(new CPointSet());
+            }
+            else if (json.action === 'change-picture') {
+                this.sectionProperties.picturePicker = true;
+                if (!this.map.wopi.EnableInsertRemoteImage)
+                    L.DomUtil.get('insertgraphic').click();
+                else
+                    this.map.fire('postMessage', { msgId: 'UI_InsertGraphic' });
+            }
+            this.setPositionAndSize();
+            app.sectionContainer.requestReDraw();
+        };
+        ContentControlSection.prototype.setPositionAndSize = function () {
+            if (!this.sectionProperties.json || !this.sectionProperties.json.rectangles)
+                return;
+            var rectangles = [];
+            //convert string to number coordinates
+            var matches = this.sectionProperties.json.rectangles.match(/\d+/g);
+            if (matches !== null) {
+                for (var i = 0; i < matches.length; i += 4) {
+                    rectangles.push([parseInt(matches[i]), parseInt(matches[i + 1]), parseInt(matches[i + 2]), parseInt(matches[i + 3])]);
+                }
+            }
+            var xMin = Infinity, yMin = Infinity, xMax = 0, yMax = 0;
+            for (var i = 0; i < rectangles.length; i++) {
+                if (rectangles[i][0] < xMin)
+                    xMin = rectangles[i][0];
+                if (rectangles[i][1] < yMin)
+                    yMin = rectangles[i][1];
+                if (rectangles[i][0] + rectangles[i][2] > xMax)
+                    xMax = rectangles[i][0] + rectangles[i][2];
+                if (rectangles[i][1] + rectangles[i][3] > yMax)
+                    yMax = rectangles[i][1] + rectangles[i][3];
+            }
+            // Rectangles are in twips. Convert them to core pixels.
+            var ratio = (app.tile.size.pixels[0] / app.tile.size.twips[0]);
+            xMin = Math.round(xMin * ratio);
+            yMin = Math.round(yMin * ratio);
+            xMax = Math.round(xMax * ratio);
+            yMax = Math.round(yMax * ratio);
+            this.setPosition(xMin, yMin); // This function is added by section container.
+            this.size = [xMax - xMin, yMax - yMin];
+            if (this.size[0] < 5)
+                this.size[0] = 5;
+        };
+        ContentControlSection.prototype.onResize = function () {
+            this.setPositionAndSize();
+        };
+        ContentControlSection.prototype.drawPolygon = function () {
+            var rectArray = cool.Bounds.parseArray(this.sectionProperties.json.rectangles);
+            var rectangles = rectArray.map(function (rect) {
+                return rect.getPointArray();
+            });
+            var docLayer = this.map._docLayer;
+            this.sectionProperties.pointSet = CPolyUtil.rectanglesToPointSet(rectangles, function (twipsPoint) {
+                var corePxPt = docLayer._twipsToCorePixels(twipsPoint);
+                corePxPt.round();
+                return corePxPt;
+            });
+            if (!this.sectionProperties.frame) {
+                this.sectionProperties.frame = new CPolygon(this.sectionProperties.pointSet, this.sectionProperties.polyAttri);
+                this.map._docLayer._canvasOverlay.initPath(this.sectionProperties.frame);
+            }
+            this.sectionProperties.frame.setPointSet(this.sectionProperties.pointSet);
+        };
+        ContentControlSection.prototype.onDraw = function () {
+            if (!this.sectionProperties.json)
+                return;
+            if (this.sectionProperties.json.items || this.sectionProperties.datePicker) {
+                this.addDropDownBtn();
+            }
+        };
+        ContentControlSection.prototype.onNewDocumentTopLeft = function () {
+            this.setPositionAndSize();
+        };
+        // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
+        ContentControlSection.prototype.callback = function (objectType, eventType, object, data, builder) {
+            var fireEvent = 'jsdialog';
+            if (window.mode.isMobile()) {
+                fireEvent = 'mobilewizard';
+            }
+            var closeDropdownJson = {
+                'jsontype': 'dialog',
+                'type': 'modalpopup',
+                'action': 'close',
+                'id': builder.windowId,
+            };
+            if (eventType === 'close') {
+                this.map.fire(fireEvent, { data: closeDropdownJson, callback: undefined });
+            }
+            else if (eventType === 'select') {
+                app.socket.sendMessage('contentcontrolevent type=drop-down selected=' + data);
+                this.map.fire(fireEvent, { data: closeDropdownJson, callback: undefined });
+            }
+        };
+        ContentControlSection.prototype.addDropDownBtn = function () {
+            var matches = this.sectionProperties.json.rectangles.match(/\d+/g);
+            //consider first rectangle to position dropdownbutton
+            var rectangle = [parseInt(matches[0]), parseInt(matches[1]), parseInt(matches[2]), parseInt(matches[3])];
+            var topLeftTwips = new cool.Point(rectangle[0], rectangle[1]);
+            var offset = new cool.Point(rectangle[2], rectangle[3]);
+            var bottomRightTwips = topLeftTwips.add(offset);
+            var buttonAreaTwips = [topLeftTwips, bottomRightTwips];
+            var frameArea = new cool.Bounds(this.map._docLayer._twipsToPixels(topLeftTwips), this.map._docLayer._twipsToPixels(bottomRightTwips));
+            var size = frameArea.getSize();
+            var origin = this.map.getPixelOrigin();
+            var panePos = this.map._getMapPanePos();
+            this.sectionProperties.framePos = new cool.Point(Math.round(frameArea.min.x + panePos.x - origin.x), Math.round(frameArea.min.y + panePos.y - origin.y));
+            this.sectionProperties.frameWidth = Math.round(size.x);
+            this.sectionProperties.frameHeight = Math.round(size.y);
+            var icon = L.divIcon({
+                className: 'writer-drop-down-marker',
+                iconSize: [this.sectionProperties.frameHeight, this.sectionProperties.frameHeight],
+                iconAnchor: [0, 0]
+            });
+            this.sectionProperties.dropdownButton.setIcon(icon);
+            // Then convert to unit which can be used on the layer.
+            var buttonAreaLatLng = new L.LatLngBounds(this.map._docLayer._twipsToLatLng(buttonAreaTwips[0], this.map.getZoom()), this.map._docLayer._twipsToLatLng(buttonAreaTwips[1], this.map.getZoom()));
+            var pos = buttonAreaLatLng.getNorthEast();
+            this.sectionProperties.dropdownButton.setLatLng(pos);
+            this.map.addLayer(this.sectionProperties.dropdownButton);
+        };
+        // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
+        ContentControlSection.prototype.openDropdownJson = function () {
+            if (!this.sectionProperties.json.items)
+                return;
+            var json = {
+                'children': [
+                    {
+                        'id': 'container-dropdown',
+                        'type': 'container',
+                        'text': '',
+                        'enabled': true,
+                        'children': [
+                            {
+                                'id': 'contentControlList',
+                                'type': 'treelistbox',
+                                'text': '',
+                                'enabled': true,
+                                'singleclickactivate': true,
+                            }
+                        ],
+                        'vertical': true
+                    }
+                ],
+                'jsontype': 'dialog',
+                'type': 'modalpopup',
+                'cancellable': true,
+                'popupParent': '_POPOVER_',
+                'clickToClose': '_POPOVER_',
+                'id': 'contentControlModalpopup'
+            };
+            var entries = [];
+            var items = this.sectionProperties.json.items;
+            //add entries
+            for (var i in items) {
+                var entry = {
+                    'text': items[i],
+                    'columns': [
+                        {
+                            'text': items[i]
+                        }
+                    ],
+                    'row': i.toString()
+                };
+                entries.push(entry);
+            }
+            json.children[0].children[0].entries = entries;
+            //add position
+            json.posx = this.sectionProperties.framePos.x + this.sectionProperties.frameWidth;
+            json.posy = this.sectionProperties.framePos.y + this.sectionProperties.frameHeight;
+            return json;
+        };
+        // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
+        ContentControlSection.prototype.onClickDropdown = function (event) {
+            if (this.sectionProperties.datePicker) {
+                this.showDatePicker();
+            }
+            else if (this.sectionProperties.json.items) {
+                var fireEvent = 'jsdialog';
+                if (window.mode.isMobile()) {
+                    fireEvent = 'mobilewizard';
+                }
+                this.map.fire(fireEvent, { data: this.openDropdownJson(), callback: this.callback });
+            }
+            L.DomEvent.stopPropagation(event);
+        };
+        ContentControlSection.prototype.showDatePicker = function () {
+            if ($('#datepicker').is(':visible')) {
+                $('#datepicker').hide();
+            }
+            else {
+                var datePicker = document.getElementById('datepicker');
+                datePicker.style.left = this.sectionProperties.framePos.x + this.sectionProperties.frameWidth + 'px';
+                datePicker.style.top = this.sectionProperties.framePos.y + this.sectionProperties.frameHeight + 'px';
+                $('#datepicker').show();
+            }
+        };
+        return ContentControlSection;
+    }(CanvasSectionObject));
+    cool.ContentControlSection = ContentControlSection;
+})(cool || (cool = {}));
+app.definitions.ContentControlSection = cool.ContentControlSection;
