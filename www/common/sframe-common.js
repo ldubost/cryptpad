@@ -997,6 +997,23 @@ define([
                 MT.MediaTag.setDefaultConfig('Cache', ctx.cache);
             }
 
+            /*  Where this instance serves blobs from.
+
+                A media-tag's `src` is absolute and carries the origin of
+                whichever instance the file was uploaded to, which is baked into
+                the document and replicated verbatim. On a federated pad opened
+                elsewhere that points at the *other* instance — a cross-origin
+                request the CSP forbids — and, worse, it never reaches the
+                instance the reader is on, which is the request that would have
+                made it fetch the blob from its peer.
+
+                Telling media-tag where blobs live lets it redirect such a src
+                here. A blob id names bytes, not a server. */
+            if (MT.MediaTag) {
+                MT.MediaTag.setDefaultConfig('blobOrigin',
+                    privateData.fileHost || privateData.origin);
+            }
+
             try {
                 var feedback = privateData.feedbackAllowed;
                 Feedback.init(feedback);

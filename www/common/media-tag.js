@@ -225,6 +225,50 @@ var factory = function (Util) {
         mediaObject.tag.appendChild(btn);
     };
 
+    /*  A blob id names *bytes*, not a server.
+
+        The src stored in a document is absolute — it carries the origin of
+        whichever instance the file happened to be uploaded to. Within one
+        instance that is harmless. Across a federated pair it is fatal: the same
+        document opened on the other instance asks the *first* one for the
+        image, which is a cross-origin request its CSP forbids, so the picture
+        never loads.
+
+        Worse, it never even reaches the instance the reader is on — and that
+        request is exactly what makes a federated instance fetch a blob it does
+        not hold yet. So a baked-in origin does not merely fail to render: it
+        stops the blob ever being replicated.
+
+        The id is content-addressed and instance-independent, so any instance
+        may serve it: this one either holds the bytes or, if the pad is
+        federated, fetches them from the peer that does. Rewriting the origin
+        here rather than at upload time means documents that already contain an
+        absolute src are fixed too, with no content migration.
+
+        Deliberately narrow: only a well-formed `/blob/<xx>/<id>` path is
+        touched, and only when it points somewhere other than where we would
+        look anyway. Anything else is passed through untouched. */
+    var BLOB_PATH = /^\/blob\/[0-9a-f]{2}\/[0-9a-f]{48}\/?$/;
+    var normaliseBlobSrc = function (src, cfg) {
+        if (typeof (src) !== 'string' || !src) { return src; }
+        // already relative: the browser resolves it against this page
+        if (src.charAt(0) === '/') { return src; }
+
+        /*  Where *this* reader should look for blobs. It must be configured and
+            is never guessed: media-tags render inside the sandboxed frame,
+            whose own origin is not where blobs live, so falling back to
+            `window.location.origin` would break the ordinary single-instance
+            case it is meant to leave alone. Unset means "do nothing". */
+        var host = (cfg && cfg.blobOrigin) || config.blobOrigin;
+        if (!host) { return src; }
+
+        var url;
+        try { url = new URL(src, host); } catch (e) { return src; }
+        if (url.origin === host) { return src; }
+        if (!BLOB_PATH.test(url.pathname)) { return src; }
+        return host + url.pathname;
+    };
+
     var getCacheKey = function (src) {
         var _src = src.replace(/(\/)*$/, ''); // Remove trailing slashes
         var idx = _src.lastIndexOf('/');
@@ -706,7 +750,7 @@ var factory = function (Util) {
             return mediaObject;
         };
 
-        var src = el.getAttribute('src');
+        var src = normaliseBlobSrc(el.getAttribute('src'), cfg);
         var strKey = el.getAttribute('data-crypto-key');
         if (/^cryptpad:/.test(strKey)) {
             strKey = strKey.slice(9);
