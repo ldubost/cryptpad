@@ -1896,6 +1896,238 @@ define([
                 initSecureModal('share', data || {});
             });
 
+            /*  Federation (see experiments/federation).
+
+                This lives in the outer frame because it needs the pad's signing
+                key, which comes from the URL fragment and deliberately never
+                crosses into the sandboxed document frame. The inner frame
+                collects the peer's address and asks for the work to be done
+                here, so a compromised document cannot federate the pad on its
+                own.
+
+                The capability is signed with the pad key and scoped to this
+                channel and to exactly these two instances. It proves the caller
+                may edit the pad — the same thing that proves they may share it —
+                so neither server needs an account to trust.
+            */
+            sframeChan.on('Q_FEDERATE_DEFAULTS', function (data, cb) {
+                /*  Ask our OWN server which instances it is peered with. The
+                    browser must not contact another instance directly: it has no
+                    relationship with one, and the CSP forbids it — correctly. */
+                fetch(window.location.origin + '/api/federation/peers')
+                    .then(function (r) { return r.json(); })
+                    .then(function (out) { cb({ peers: (out && out.peers) || [] }); })
+                    .catch(function () { cb({ peers: [] }); });
+            });
+
+            /*  Mint a replication capability for one channel and hand it to
+                our own server (R-25, R-46, R-50).
+
+                Shared by "federate this pad" and "federate a channel that
+                belongs to a pad already federated". They can share it because a
+                pad's auxiliary channels share the pad's keys — the pad chat has
+                its own random channel id but is encrypted and signed with the
+                *pad's* keys (see the client worker's `openPadChat`), so one
+                signKey authorises them all and one validateKey checks them all.
+                Only the channel id differs.
+
+                The capability can only be minted here: it is signed with the
+                pad's key, which lives in the URL fragment and never reaches any
+                server — which is what stops a server federating its users' pads
+                behind their backs. The signed bytes must match
+                common/federation/codec.js canonical(): keys sorted, no
+                whitespace. */
+            var mintAndEnable = function (fromOriginId, toOriginId, channelId, level) {
+                var Nacl = Utils.Crypto.Nacl;
+                var keys = (secret && secret.keys) || {};
+                var nonce = Utils.Util.encodeBase64(Nacl.randomBytes(16));
+                var expires = +new Date() + (10 * 60 * 1000);
+                var claim = {
+                    v: 1, t: 'replicate',
+                    channel: channelId,
+                    from: fromOriginId,
+                    to: toOriginId,
+                    nonce: nonce,
+                    expires: expires
+                };
+                var payload = JSON.stringify(claim, Object.keys(claim).sort());
+                var sig = Utils.Util.encodeBase64(Nacl.sign.detached(
+                    Utils.Util.decodeUTF8(payload),
+                    Utils.Util.decodeBase64(keys.signKey)
+                ));
+
+                /*  One call, to our own server. It records the replica set and
+                    then invites the peer over the authenticated session the two
+                    instances already hold — server to server, which is where
+                    instance-to-instance business belongs. */
+                return fetch(window.location.origin + '/api/federation/enable', {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({
+                        channel: channelId,
+                        validateKey: keys.validateKey,
+                        members: [toOriginId],
+                        level: level || 'L2',
+                        cap: {
+                            v: 1,
+                            channel: channelId,
+                            from: fromOriginId,
+                            to: toOriginId,
+                            nonce: nonce,
+                            expires: expires,
+                            sig: sig
+                        }
+                    })
+                }).then(function (r) {
+                    return r.json().catch(function () { return {}; })
+                        .then(function (out) {
+                            if (!r.ok || out.error) {
+                                throw new Error(out.error || ('HTTP ' + r.status));
+                            }
+                            return out;
+                        });
+                });
+            };
+
+            /*  Federate a channel that belongs to a pad which is already
+                federated (R-50).
+
+                The pad chat is created the first time somebody opens it, which
+                is usually long after the pad was federated. Nothing server-side
+                can notice: the chat's channel id is in content no server can
+                read. So the inner frame tells us the moment it mints one, and we
+                federate it to whatever the pad itself is federated with.
+
+                Silent when the pad is not federated — this fires on every pad
+                that opens a chat, and "nothing to do" is the common case. */
+            sframeChan.on('Q_FEDERATE_AUX', function (data, cb) {
+                cb = cb || function () {};
+                var channelId = data && data.channel;
+                if (!channelId || !secret || !secret.channel) {
+                    return void cb({ error: 'ENOPAD' });
+                }
+                if (channelId === secret.channel) { return void cb({ ok: true }); }
+                // only an edit session holds the key that authorises this
+                if (!(secret.keys || {}).signKey) { return void cb({ error: 'EREADONLY' }); }
+
+                var origin = window.location.origin;
+                fetch(origin + '/api/federation/channel/' + secret.channel)
+                    .then(function (r) { return r.json(); })
+                    .then(function (status) {
+                        if (!status || !status.federated || !(status.members || []).length) {
+                            return { skipped: true };
+                        }
+                        return Promise.all((status.members).map(function (m) {
+                            return mintAndEnable(status.self, m, channelId,
+                                status.level).then(function () {
+                                return { originId: m };
+                            }, function (e) {
+                                return { originId: m, error: (e && e.message) || String(e) };
+                            });
+                        })).then(function (results) {
+                            return { federated: results };
+                        });
+                    }).then(function (out) { cb(out); })
+                    .catch(function (e) {
+                        cb({ error: (e && e.message) || String(e) });
+                    });
+            });
+
+            sframeChan.on('Q_FEDERATE_PAD', function (data, cb) {
+                var to = data && data.originId;
+                if (!to) { return void cb({ error: 'ENOPEER' }); }
+                if (!secret || !secret.channel) { return void cb({ error: 'ENOPAD' }); }
+
+                var keys = secret.keys || {};
+                // a read-only session cannot authorise replication
+                if (!keys.signKey) { return void cb({ error: 'EREADONLY' }); }
+
+                var origin = window.location.origin;
+                var level = (data && data.level) || 'L2';
+                var federateChannel = function (mine, channelId) {
+                    return mintAndEnable(mine.originId, to, channelId, level);
+                };
+                var extraResults = [];
+
+                fetch(origin + '/api/federation').then(function (r) {
+                    return r.json();
+                }).then(function (mine) {
+                    if (!mine.federation) {
+                        throw new Error('this instance does not federate');
+                    }
+                    if (mine.originId === to) {
+                        throw new Error('that is this same instance');
+                    }
+
+                    /*  The pad's auxiliary channels, listed by the inner frame
+                        because their ids live in content no server can read.
+
+                        Federating the document alone produced a pad whose text
+                        replicated and whose chat did not, which reads as a bug in
+                        federation rather than as a channel nobody federated. They
+                        are done after the pad and never allowed to fail the
+                        whole operation: a pad that federates without its chat is
+                        worth having, and the error is reported rather than
+                        swallowed. */
+                    var extras = (data && data.extras) || [];
+                    return federateChannel(mine, secret.channel).then(function (out) {
+                        return extras.reduce(function (p, extra) {
+                            return p.then(function () {
+                                if (!extra || typeof (extra.channel) !== 'string') {
+                                    return;
+                                }
+                                return federateChannel(mine, extra.channel)
+                                    .then(function (res) {
+                                        extraResults.push({
+                                            kind: extra.kind,
+                                            channel: extra.channel,
+                                            already: Boolean(res && res.already)
+                                        });
+                                    }, function (e) {
+                                        extraResults.push({
+                                            kind: extra.kind,
+                                            channel: extra.channel,
+                                            error: (e && e.message) || String(e)
+                                        });
+                                    });
+                            });
+                        }, Promise.resolve()).then(function () { return out; });
+                    });
+                }).then(function (out) {
+                    /*  Build the link here, not in the sandboxed frame.
+
+                        The inner frame's `window.location` is the *sandbox*
+                        origin and its path is the inner document — so a URL
+                        assembled there points at nothing useful. This frame is
+                        the pad page, so its pathname plus the hash derived from
+                        the secret is exactly the share link, and the pad hash is
+                        identical on the peer because both derive from the same
+                        secret. Only the host differs.  */
+                    var peerOrigin = (data && data.url || '').replace(/\/+$/, '');
+                    var path = window.location.pathname;
+                    var editHash = Utils.Hash.getEditHashFromKeys(secret);
+                    var viewHash = Utils.Hash.getViewHashFromKeys(secret);
+
+                    cb({
+                        channel: secret.channel,
+                        /*  Already a member of the replica set. Not a failure —
+                            it just means somebody federated this pad before. */
+                        already: Boolean(out && out.already),
+                        // an edit link, as the Share dialog would give
+                        url: peerOrigin && editHash
+                            ? peerOrigin + path + '#' + editHash : null,
+                        // and the read-only one, for handing out more narrowly
+                        viewUrl: peerOrigin && viewHash
+                            ? peerOrigin + path + '#' + viewHash : null,
+                        local: editHash ? path + '#' + editHash : null,
+                        // the pad chat and anything else that travels with it
+                        extras: extraResults
+                    });
+                }).catch(function (e) {
+                    cb({ error: (e && e.message) || String(e) });
+                });
+            });
+
             // Unsafe iframe
             var UnsafeObject = {};
             Utils.initUnsafeIframe = function (cfg, cb) {

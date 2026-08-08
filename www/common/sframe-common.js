@@ -323,6 +323,24 @@ define([
             setTimeout(saveChanges);
         }
         padChatChannel = channel;
+
+        /*  A pad's chat is a separate channel, and this is where it comes into
+            existence — usually long after the pad was federated, if it ever was.
+            No server can notice: the id lives in the pad's own metadata, which
+            is content they cannot read. So tell the outer frame, which knows
+            whether this pad is federated and holds the key to authorise it.
+
+            Sent every time rather than only on creation: a pad federated after
+            its chat already existed needs the same catch-up, and the outer frame
+            does nothing when there is nothing to do. */
+        ctx.sframeChan.query('Q_FEDERATE_AUX', {
+            channel: channel,
+            kind: 'chat'
+        }, function (err, obj) {
+            if (err || (obj && obj.error)) {
+                console.debug('chat not federated:', err || obj.error);
+            }
+        });
         console.debug('Chat ID:', channel);
         ctx.sframeChan.query('Q_CHAT_OPENPADCHAT', channel, function (err, obj) {
             if (err || (obj && obj.error)) { console.error(err || (obj && obj.error)); }

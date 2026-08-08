@@ -670,6 +670,185 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
 
         return "Loading share button";
     };
+    /*  Federate this pad onto another CryptPad instance.
+
+        Sits beside Share and Access because it is the same kind of decision:
+        who else gets this document. The difference is that it is another
+        *server* rather than another person.
+
+        The dialog is here, in the sandboxed frame, but the work is not: the pad's
+        signing key lives in the outer frame and never enters this one. So this
+        collects a URL and asks the outer frame to do it — which is also what
+        stops a compromised document frame federating the pad on its own.
+    */
+    var createFederate = function (toolbar, config) {
+        if (!config.metadataMgr) {
+            throw new Error("You must provide a `metadataMgr` to display the federate button");
+        }
+
+        var $block = $(h('button.cp-toolbar-federate-button.cp-toolbar-button-primary', [
+            Icons.get('share'),
+            h('span.cp-button-name', Messages.federate_button || 'Federate')
+        ]));
+
+        /*  The channels that belong to this pad but are not this pad.
+
+            A pad's chat is a separate channel with its own random id, kept in
+            the pad's own metadata as `chat2`. It is encrypted and signed with
+            the *pad's* keys, so it federates with the same capability — but its
+            id lives in content no server can read, so only this frame can name
+            it. Federating the document without it gives a pad whose text
+            crosses instances and whose conversation does not.
+
+            `cursor` and `integration` are deliberately absent: they are
+            ephemeral channels, kept only while someone is connected, with no
+            history to replicate.
+
+            Not created here if it does not exist yet — a pad whose chat has
+            never been opened has no chat channel, and federating a pad should
+            not invent one. Pressing Federate again once it does picks it up. */
+        var auxiliaryChannels = function () {
+            var md = config.metadataMgr.getMetadata() || {};
+            var out = [];
+            if (typeof (md.chat2) === 'string' && md.chat2) {
+                out.push({ kind: 'chat', channel: md.chat2 });
+            }
+            return out;
+        };
+
+        $block.click(function () {
+            if (!config.metadataMgr.getPrivateData().isTop) {
+                return void UIElements.openDirectlyConfirmation(Common);
+            }
+            if (toolbar.isDeleted) {
+                return void UI.warn(Messages.deletedFromServer);
+            }
+
+            var chan = Common.getSframeChannel();
+
+            /*  The peers come from *our own* server, never from the peer itself:
+                the browser has no relationship with another instance and its CSP
+                forbids the request. Picking from what the operator has already
+                peered with is also the honest UI — a URL nobody has agreed to
+                peer with would only fail later. */
+            chan.query('Q_FEDERATE_DEFAULTS', {}, function (err, data) {
+                var peers = (data && data.peers) || [];
+                if (!peers.length) {
+                    return void UI.alert(Messages.federate_noPeers ||
+                        'This instance is not peered with any other CryptPad ' +
+                        'instance yet. An administrator has to set that up first.');
+                }
+
+                /*  hyperscript sets every key it is given with setAttribute, so
+                    `disabled: undefined` renders as disabled="undefined" — which
+                    a browser honours. The attribute has to be absent entirely,
+                    not merely undefined. */
+                var options = peers.map(function (p) {
+                    var label = (p.name || p.originId.slice(0, 12)) +
+                                (p.origin ? ' (' + p.origin + ')' : '') +
+                                (p.connected ? '' : ' \u2014 not connected');
+                    var attrs = { value: p.originId };
+                    if (!p.connected) { attrs.disabled = 'disabled'; }
+                    return h('option', attrs, label);
+                });
+                var $select = $(h('select.cp-federate-peer', options));
+
+                var reachable = peers.filter(function (p) { return p.connected; });
+                if (!reachable.length) {
+                    return void UI.alert(Messages.federate_noneConnected ||
+                        'None of the instances this server is peered with are ' +
+                        'reachable right now. Try again once one is back.');
+                }
+
+                var content = h('div', [
+                    h('p', Messages.federate_prompt ||
+                        'Replicate this pad onto another CryptPad instance. ' +
+                        'People there will be able to open and edit the same ' +
+                        'document.'),
+                    $select[0]
+                ]);
+
+                UI.confirm(content, function (yes) {
+                    if (!yes) { return; }
+                    var originId = $select.val();
+                    var peer = peers.filter(function (p) {
+                        return p.originId === originId;
+                    })[0];
+                    if (!peer) { return; }
+
+                    UI.log(Messages.federate_working || 'Federating\u2026');
+                    chan.query('Q_FEDERATE_PAD', {
+                        originId: originId,
+                        url: peer.origin,
+                        extras: auxiliaryChannels()
+                    }, function (qErr, res) {
+                        var e = qErr || (res && res.error);
+                        if (e) {
+                            return void UI.warn((Messages.federate_failed ||
+                                'Could not federate this pad') + ': ' + e);
+                        }
+
+                        /*  The links are built in the outer frame: this one is
+                            the sandbox, where `window.location` is the sandbox
+                            origin and the path is the inner document, so a URL
+                            assembled here would point at nothing. */
+                        var link = function (label, url) {
+                            if (!url) { return undefined; }
+                            var $input = $(h('input.cp-federate-url', {
+                                type: 'text',
+                                readonly: 'readonly',
+                                value: url
+                            }));
+                            $input.on('click', function () { this.select(); });
+                            return h('div.cp-federate-link', [
+                                h('label', label),
+                                $input[0]
+                            ]);
+                        };
+
+                        var headline = res.already
+                            ? (Messages.federate_already ||
+                               'This pad is already federated. It is available ' +
+                               'on that instance at:')
+                            : (Messages.federate_done ||
+                               'This pad now lives on both instances. ' +
+                               'These links open the same document there:');
+
+                        /*  Say what travelled with the pad, and in particular
+                            what did not: a chat that quietly failed to federate
+                            looks exactly like federation being broken. */
+                        var failed = (res.extras || []).filter(function (x) {
+                            return x.error;
+                        });
+                        var note = failed.length
+                            ? h('p.cp-federate-warning',
+                                (Messages.federate_extraFailed ||
+                                 'Some of this pad\'s channels could not be ' +
+                                 'federated') + ': ' + failed.map(function (x) {
+                                    return (x.kind || x.channel) + ' (' + x.error + ')';
+                                }).join(', '))
+                            : undefined;
+
+                        UI.alert(h('div.cp-federate-result', [
+                            h('p', headline),
+                            link(Messages.share_linkEdit || 'Edit', res.url),
+                            link(Messages.share_linkView || 'View', res.viewUrl),
+                            note
+                        ]), null, true);
+                    });
+                }, {
+                    ok: Messages.federate_ok || 'Federate',
+                    cancel: Messages.cancel
+                });
+            });
+        });
+
+        toolbar.$bottomM.append($block);
+        toolbar.federate = $block;
+
+        return "Loading federate button";
+    };
+
     var createAccess = function (toolbar, config) {
         if (!config.metadataMgr) {
             throw new Error("You must provide a `metadataMgr` to display the access button");
@@ -1438,6 +1617,7 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
         tb['collapse'] = createCollapse;
         tb['chat'] = createChat;
         tb['share'] = createShare;
+        tb['federate'] = createFederate;
         tb['access'] = createAccess;
         tb['fileshare'] = createFileShare;
         tb['title'] = createTitle;
@@ -1456,7 +1636,7 @@ MessengerUI, Messages, Pages, PadTypes, Icons) {
                 'chat',
                 'collapse',
                 'userlist', 'title', 'useradmin', 'spinner',
-                'newpad', 'share', 'access', 'limit',
+                'newpad', 'share', 'federate', 'access', 'limit',
                 'notifications'
             ], {});
         };
